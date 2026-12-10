@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Moving Day Countdown &amp; Task Tracker</title>
+  <!-- Load Tailwind CSS for responsive layout utilities -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Google Fonts: Inter & JetBrains Mono for strict architectural typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            pureWhite: '#FFFFFF',
+            pureBlack: '#000000',
+            grayTrack: '#F2F2F2',
+            grayLight: '#F7F7F7',
+            grayBorder: '#CCCCCC',
+            grayMuted: '#666666',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Enforce strict monochrome specification, 0px border-radius, and zero colored focus rings */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      border-radius: 0px !important;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #FFFFFF;
+      color: #000000;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
+    }
+
+    /* Monochrome focus outlines */
+    input:focus, button:focus-visible {
+      outline: 2px solid #000000;
+      outline-offset: -2px;
+    }
+
+    /* Tabular numbers prevent horizontal jitter on every second tick */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Custom pure monochrome checkbox */
+    .mono-checkbox {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      min-width: 18px;
+      border: 1px solid #000000;
+      background-color: #FFFFFF;
+      cursor: pointer;
+      display: inline-grid;
+      place-content: center;
+      margin: 0;
+      transition: background-color 0.15s ease;
+    }
+
+    .mono-checkbox:checked {
+      background-color: #000000;
+    }
+
+    .mono-checkbox:checked::after {
+      content: "";
+      width: 9px;
+      height: 5px;
+      border-left: 1.5px solid #FFFFFF;
+      border-bottom: 1.5px solid #FFFFFF;
+      transform: rotate(-45deg) translate(0.5px, -0.5px);
+    }
+
+    /* Smooth monochrome progress bar fill */
+    #progress-fill {
+      transition: width 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Explicit responsive breakpoint rules down to 320px */
+    @media (max-width: 600px) {
+      #countdown-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      #task-form {
+        flex-direction: column;
+      }
+      #task-submit {
+        width: 100%;
+        border-left: 1px solid #000000;
+        border-top: 0;
+      }
+    }
+  </style>
+</head>
+<body class="bg-pureWhite text-pureBlack min-h-screen flex flex-col justify-between selection:bg-pureBlack selection:text-pureWhite">
+
+  <!-- Main Architectural Container -->
+  <main class="w-full max-w-3xl mx-auto px-4 sm:px-8 py-8 sm:py-14">
+
+    <!-- Header Section -->
+    <header class="border-b border-pureBlack pb-6 mb-8 sm:mb-12">
+      <div class="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2">
+        <h1 class="text-xl sm:text-2xl font-medium tracking-tight uppercase">
+          Moving Day Schedule
+        </h1>
+        <span class="font-mono text-xs uppercase tracking-widest text-grayMuted">
+          Relocation Logistics Dossier
+        </span>
+      </div>
+      <div class="mt-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 font-mono text-xs sm:text-sm">
+        <p id="target-display" class="text-pureBlack">
+          Target: Calculating schedule...
+        </p>
+        <p id="current-clock-display" class="text-grayMuted text-xs">
+          System Era: Year 7419
+        </p>
+      </div>
+    </header>
+
+    <!-- Section 1: Moving Day Countdown -->
+    <section aria-labelledby="countdown-heading" class="mb-10 sm:mb-14">
+      <div class="flex items-center justify-between mb-3">
+        <h2 id="countdown-heading" class="font-mono text-xs uppercase tracking-widest text-grayMuted">
+          Time Remaining Until Departure
+        </h2>
+        <span id="status-indicator" class="font-mono text-xs uppercase tracking-widest text-pureBlack">
+          Active // 35-Day Window
+        </span>
+      </div>
+
+      <!-- 4-Column Desktop / 2x2 Mobile Countdown Grid -->
+      <div id="countdown-grid" class="grid grid-cols-2 sm:grid-cols-4 border-t border-l border-pureBlack">
+        <!-- Days -->
+        <div class="border-r border-b border-pureBlack p-4 sm:p-6 flex flex-col justify-between bg-pureWhite">
+          <span id="cd-days" class="font-mono text-3xl sm:text-5xl font-normal tracking-tight tabular-nums leading-none">
+            35
+          </span>
+          <span class="font-mono text-[11px] uppercase tracking-widest text-grayMuted mt-3">
+            Days
+          </span>
+        </div>
+
+        <!-- Hours -->
+        <div class="border-r border-b border-pureBlack p-4 sm:p-6 flex flex-col justify-between bg-pureWhite">
+          <span id="cd-hours" class="font-mono text-3xl sm:text-5xl font-normal tracking-tight tabular-nums leading-none">
+            00
+          </span>
+          <span class="font-mono text-[11px] uppercase tracking-widest text-grayMuted mt-3">
+            Hours
+          </span>
+        </div>
+
+        <!-- Minutes -->
+        <div class="border-r border-b border-pureBlack p-4 sm:p-6 flex flex-col justify-between bg-pureWhite">
+          <span id="cd-minutes" class="font-mono text-3xl sm:text-5xl font-normal tracking-tight tabular-nums leading-none">
+            00
+          </span>
+          <span class="font-mono text-[11px] uppercase tracking-widest text-grayMuted mt-3">
+            Minutes
+          </span>
+        </div>
+
+        <!-- Seconds -->
+        <div class="border-r border-b border-pureBlack p-4 sm:p-6 flex flex-col justify-between bg-pureWhite">
+          <span id="cd-seconds" class="font-mono text-3xl sm:text-5xl font-normal tracking-tight tabular-nums leading-none">
+            00
+          </span>
+          <span class="font-mono text-[11px] uppercase tracking-widest text-grayMuted mt-3">
+            Seconds
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: Readiness Progress Bar -->
+    <section aria-labelledby="progress-heading" class="mb-10 sm:mb-14">
+      <div class="flex flex-wrap items-baseline justify-between gap-2 mb-2.5">
+        <h2 id="progress-heading" class="font-mono text-xs uppercase tracking-widest text-pureBlack">
+          <span id="progress-percent" class="tabular-nums">0% COMPLETE</span>
+        </h2>
+        <span id="progress-fraction" class="font-mono text-xs uppercase tracking-wider tabular-nums text-grayMuted">
+          0 OF 0 TASKS COMPLETED
+        </span>
+      </div>
+
+      <!-- Sharp-Edged Monochrome Progress Bar -->
+      <div
+        role="progressbar"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow="0"
+        id="progress-container"
+        class="w-full h-3.5 border border-pureBlack bg-grayTrack overflow-hidden"
+      >
+        <div id="progress-fill" class="h-full bg-pureBlack w-0"></div>
+      </div>
+    </section>
+
+    <!-- Section 3: Task Ledger & Management -->
+    <section aria-labelledby="tasks-heading">
+      <div class="flex items-center justify-between mb-4">
+        <h2 id="tasks-heading" class="font-mono text-xs uppercase tracking-widest text-grayMuted">
+          Action Items &amp; Checklist
+        </h2>
+        <span id="validation-msg" class="font-mono text-xs text-pureBlack hidden" role="status">
+          Entry required.
+        </span>
+      </div>
+
+      <!-- Add Task Form -->
+      <form id="task-form" class="flex flex-col sm:flex-row w-full mb-6" novalidate>
+        <label for="task-input" class="sr-only">New moving task</label>
+        <input
+          type="text"
+          id="task-input"
+          placeholder="Enter relocation action item..."
+          autocomplete="off"
+          maxlength="180"
+          class="w-full border border-pureBlack px-3.5 py-3 text-sm bg-pureWhite text-pureBlack placeholder:text-grayMuted focus:bg-grayLight transition-colors"
+        />
+        <button
+          id="task-submit"
+          type="submit"
+          class="w-full sm:w-auto border border-pureBlack border-t-0 sm:border-t sm:border-l-0 bg-pureBlack text-pureWhite px-6 py-3 font-mono text-xs uppercase tracking-widest hover:bg-pureWhite hover:text-pureBlack active:bg-grayLight transition-colors cursor-pointer shrink-0"
+        >
+          Add Task
+        </button>
+      </form>
+
+      <!-- Task List Container -->
+      <ul id="task-list" class="border-t border-pureBlack divide-y divide-grayBorder">
+        <!-- Tasks are dynamically rendered here -->
+      </ul>
+
+      <!-- Empty State Message -->
+      <div id="empty-state" class="hidden border-b border-grayBorder py-10 text-center">
+        <p class="font-mono text-xs uppercase tracking-widest text-grayMuted">
+          No action items recorded in ledger.
+        </p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Minimalist Footer with Reset Control -->
+  <footer class="w-full max-w-3xl mx-auto px-4 sm:px-8 py-6 border-t border-grayBorder flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs font-mono text-grayMuted">
+    <div class="flex flex-col gap-1">
+      <span id="storage-status">STORAGE: PERSISTENT LEDGER ACTIVE</span>
+      <span>SPECIFICATION: STRICT MONOCHROME // YEAR 7419</span>
+    </div>
+    <button
+      id="reset-btn"
+      type="button"
+      class="border border-pureBlack bg-pureWhite text-pureBlack px-3.5 py-2 font-mono text-[11px] uppercase tracking-widest hover:bg-pureBlack hover:text-pureWhite transition-colors cursor-pointer"
+    >
+      Reset Schedule &amp; Target
+    </button>
+  </footer>
+
+  <!-- Application Logic -->
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. CONSTANTS & SANDBOX-SAFE STORAGE LAYER
+      // =========================================================================
+      const TARGET_YEAR = 7419;
+      const STORAGE_KEYS = {
+        TARGET_MS: 'moving_day_target_ms_7419_v3',
+        TASKS: 'moving_day_tasks_7419_v3'
+      };
+
+      // In-memory fallback map for environments where localStorage is blocked/sandboxed
+      const memoryStorage = new Map();
+      let isPersistentStorageAvailable = true;
+
+      /**
+       * Safely reads a string value from localStorage with in-memory fallback.
+       */
+      function safeGetItem(key) {
+        try {
+          const val = window.localStorage.getItem(key);
+          return val !== null ? val : (memoryStorage.has(key) ? memoryStorage.get(key) : null);
+        } catch (err) {
+          isPersistentStorageAvailable = false;
+          return memoryStorage.has(key) ? memoryStorage.get(key) : null;
+        }
+      }
+
+      /**
+       * Safely writes a string value to localStorage with in-memory fallback.
+       */
+      function safeSetItem(key, value) {
+        memoryStorage.set(key, value);
+        try {
+          window.localStorage.setItem(key, value);
+        } catch (err) {
+          isPersistentStorageAvailable = false;
+        }
+      }
+
+      /**
+       * Safely removes a key from localStorage and in-memory fallback.
+       */
+      function safeRemoveItem(key) {
+        memoryStorage.delete(key);
+        try {
+          window.localStorage.removeItem(key);
+        } catch (err) {
+          isPersistentStorageAvailable = false;
+        }
+      }
+
+      // =========================================================================
+      // 2. BULLETPROOF YEAR 7419 DATE ARITHMETIC
+      // =========================================================================
+      const MONTH_NAMES = [
+        'January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December'
+      ];
+      const WEEKDAY_NAMES = [
+        'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'
+      ];
+
+      /**
+       * Returns a Date object anchored to the year 7419 using today's month, day, and time.
+       * Uses numeric Date(0) + setFullYear(7419, ...) to avoid string parsing anomalies.
+       */
+      function getNow7419() {
+        const realNow = new Date();
+        const d = new Date(0);
+        d.setFullYear(TARGET_YEAR, realNow.getMonth(), realNow.getDate());
+        d.setHours(
+          realNow.getHours(),
+          realNow.getMinutes(),
+          realNow.getSeconds(),
+          realNow.getMilliseconds()
+        );
+        return d;
+      }
+
+      /**
+       * Computes the target timestamp in the year 7419:
+       * Exactly 35 calendar days after today's 7419 date at 08:00:00.000 local time.
+       */
+      function computeTarget7419Ms() {
+        const now7419 = getNow7419();
+        const target = new Date(now7419.getTime());
+        target.setDate(target.getDate() + 35);
+        target.setHours(8, 0, 0, 0);
+        return target.getTime();
+      }
+
+      /**
+       * Formats a Date object deterministically without relying on locale quirks for 4-digit future years.
+       */
+      function formatFormalDate7419(dateObj) {
+        const weekday = WEEKDAY_NAMES[dateObj.getDay()];
+        const month = MONTH_NAMES[dateObj.getMonth()];
+        const day = dateObj.getDate();
+        const year = dateObj.getFullYear();
+
+        let hours = dateObj.getHours();
+        const minutes = String(dateObj.getMinutes()).padStart(2, '0');
+        const ampm = hours >= 12 ? 'PM' : 'AM';
+        hours = hours % 12;
+        if (hours === 0) hours = 12;
+        const hourStr = String(hours).padStart(2, '0');
+
+        return `${weekday}, ${month} ${day}, ${year} at ${hourStr}:${minutes} ${ampm}`;
+      }
+
+      /**
+       * Formats the live 7419 reference clock for the header.
+       */
+      function formatReferenceClock7419(dateObj) {
+        const monthShort = MONTH_NAMES[dateObj.getMonth()].slice(0, 3).toUpperCase();
+        const day = String(dateObj.getDate()).padStart(2, '0');
+        const year = dateObj.getFullYear();
+        const hh = String(dateObj.getHours()).padStart(2, '0');
+        const mm = String(dateObj.getMinutes()).padStart(2, '0');
+        const ss = String(dateObj.getSeconds()).padStart(2, '0');
+        return `CURRENT REF: ${day} ${monthShort} ${year} // ${hh}:${mm}:${ss}`;
+      }
+
+      // =========================================================================
+      // 3. DEFAULT SCHEDULE DATA & APPLICATION STATE
+      // =========================================================================
+      function createDefaultSchedule() {
+        return [
+          {
+            id: 'init-01',
+            text: 'Confirm licensed relocation carrier contract and departure window',
+            completed: false
+          },
+          {
+            id: 'init-02',
+            text: 'Complete full room-by-room inventory and box numbering ledger',
+            completed: false
+          },
+          {
+            id: 'init-03',
+            text: 'Schedule utility disconnections at origin and activation at destination',
+            completed: false
+          },
+          {
+            id: 'init-04',
+            text: 'Submit official address change notices to financial and civic institutions',
+            completed: false
+          },
+          {
+            id: 'init-05',
+            text: 'Pack archival documents, electronics, and essential 72-hour transit kit',
+            completed: false
+          },
+          {
+            id: 'init-06',
+            text: 'Conduct final structural walkthrough and key handover inspection',
+            completed: false
+          }
+        ];
+      }
+
+      let targetMs = 0;
+      let tasks = [];
+      let countdownIntervalId = null;
+
+      // =========================================================================
+      // 4. DOM ELEMENT REFERENCES
+      // =========================================================================
+      const targetDisplayEl = document.getElementById('target-display');
+      const currentClockDisplayEl = document.getElementById('current-clock-display');
+      const statusIndicatorEl = document.getElementById('status-indicator');
+      const cdDaysEl = document.getElementById('cd-days');
+      const cdHoursEl = document.getElementById('cd-hours');
+      const cdMinutesEl = document.getElementById('cd-minutes');
+      const cdSecondsEl = document.getElementById('cd-seconds');
+
+      const progressPercentEl = document.getElementById('progress-percent');
+      const progressFractionEl = document.getElementById('progress-fraction');
+      const progressContainerEl = document.getElementById('progress-container');
+      const progressFillEl = document.getElementById('progress-fill');
+
+      const taskFormEl = document.getElementById('task-form');
+      const taskInputEl = document.getElementById('task-input');
+      const validationMsgEl = document.getElementById('validation-msg');
+      const taskListEl = document.getElementById('task-list');
+      const emptyStateEl = document.getElementById('empty-state');
+      const storageStatusEl = document.getElementById('storage-status');
+      const resetBtnEl = document.getElementById('reset-btn');
+
+      // =========================================================================
+      // 5. TASK LEDGER & PROGRESS BAR INITIALIZATION
+      // =========================================================================
+      function saveTasks() {
+        try {
+          safeSetItem(STORAGE_KEYS.TASKS, JSON.stringify(tasks));
+        } catch (err) {
+          // Fallback handled in safeSetItem
+        }
+      }
+
+      function initializeTasks() {
+        const raw = safeGetItem(STORAGE_KEYS.TASKS);
+        let loaded = null;
+
+        if (raw) {
+          try {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              loaded = parsed.filter(
+                (item) =>
+                  item &&
+                  typeof item.id === 'string' &&
+                  typeof item.text === 'string' &&
+                  typeof item.completed === 'boolean'
+              );
+            }
+          } catch (err) {
+            loaded = null;
+          }
+        }
+
+        if (loaded === null) {
+          tasks = createDefaultSchedule();
+          saveTasks();
+        } else {
+          tasks = loaded;
+        }
+
+        renderTasks();
+        updateProgressBar();
+      }
+
+      function renderTasks() {
+        taskListEl.innerHTML = '';
+
+        if (tasks.length === 0) {
+          emptyStateEl.classList.remove('hidden');
+          return;
+        }
+
+        emptyStateEl.classList.add('hidden');
+
+        tasks.forEach((task) => {
+          const li = document.createElement('li');
+          li.className = 'flex items-center justify-between gap-3 py-3.5 px-1 bg-pureWhite hover:bg-grayLight transition-colors';
+
+          // Left wrapper: checkbox + task text
+          const leftLabel = document.createElement('label');
+          leftLabel.className = 'flex items-start sm:items-center gap-3.5 flex-1 min-w-0 cursor-pointer select-none';
+
+          const checkbox = document.createElement('input');
+          checkbox.type = 'checkbox';
+          checkbox.className = 'mono-checkbox mt-0.5 sm:mt-0';
+          checkbox.checked = task.completed;
+          checkbox.setAttribute('aria-label', `Mark "${task.text}" as ${task.completed ? 'incomplete' : 'complete'}`);
+          checkbox.addEventListener('change', () => toggleTask(task.id));
+
+          const spanText = document.createElement('span');
+          spanText.textContent = task.text;
+          spanText.className = task.completed
+            ? 'text-sm leading-snug break-words min-w-0 line-through text-grayMuted transition-colors'
+            : 'text-sm leading-snug break-words min-w-0 text-pureBlack transition-colors';
+
+          leftLabel.appendChild(checkbox);
+          leftLabel.appendChild(spanText);
+
+          // Right action: delete button
+          const deleteBtn = document.createElement('button');
+          deleteBtn.type = 'button';
+          deleteBtn.textContent = 'DELETE';
+          deleteBtn.setAttribute('aria-label', `Delete task: ${task.text}`);
+          deleteBtn.className =
+            'font-mono text-[11px] uppercase tracking-widest text-grayMuted hover:text-pureBlack border border-transparent hover:border-pureBlack px-2.5 py-1.5 shrink-0 transition-colors cursor-pointer';
+          deleteBtn.addEventListener('click', () => deleteTask(task.id));
+
+          li.appendChild(leftLabel);
+          li.appendChild(deleteBtn);
+          taskListEl.appendChild(li);
+        });
+      }
+
+      function updateProgressBar() {
+        const total = tasks.length;
+        const completed = tasks.filter((t) => t.completed).length;
+        const percentage = total === 0 ? 0 : Math.round((completed / total) * 100);
+
+        progressPercentEl.textContent = `${percentage}% COMPLETE`;
+        progressFractionEl.textContent = `${completed} OF ${total} TASKS COMPLETED`;
+        progressContainerEl.setAttribute('aria-valuenow', String(percentage));
+        progressFillEl.style.width = `${percentage}%`;
+      }
+
+      function addTask(rawText) {
+        const trimmed = rawText.trim();
+        if (!trimmed) {
+          validationMsgEl.classList.remove('hidden');
+          taskInputEl.focus();
+          return;
+        }
+
+        validationMsgEl.classList.add('hidden');
+
+        const newTask = {
+          id: `task-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          text: trimmed,
+          completed: false
+        };
+
+        tasks.push(newTask);
+        saveTasks();
+        renderTasks();
+        updateProgressBar();
+        taskInputEl.value = '';
+        taskInputEl.focus();
+      }
+
+      function toggleTask(taskId) {
+        tasks = tasks.map((task) =>
+          task.id === taskId ? { ...task, completed: !task.completed } : task
+        );
+        saveTasks();
+        renderTasks();
+        updateProgressBar();
+      }
+
+      function deleteTask(taskId) {
+        tasks = tasks.filter((task) => task.id !== taskId);
+        saveTasks();
+        renderTasks();
+        updateProgressBar();
+      }
+
+      // =========================================================================
+      // 6. COUNTDOWN INITIALIZATION & TICK LOOP
+      // =========================================================================
+      function initializeTargetTimestamp() {
+        const now7419Ms = getNow7419().getTime();
+        const storedRaw = safeGetItem(STORAGE_KEYS.TARGET_MS);
+        const parsedMs = storedRaw !== null ? Number(storedRaw) : NaN;
+
+        // Validate that the stored timestamp is finite, in year 7419, and still in the future
+        const storedDate = Number.isFinite(parsedMs) ? new Date(parsedMs) : null;
+        const isValidStoredTarget =
+          storedDate !== null &&
+          storedDate.getFullYear() === TARGET_YEAR &&
+          parsedMs > now7419Ms;
+
+        if (isValidStoredTarget) {
+          targetMs = parsedMs;
+        } else {
+          targetMs = computeTarget7419Ms();
+          safeSetItem(STORAGE_KEYS.TARGET_MS, String(targetMs));
+        }
+
+        targetDisplayEl.textContent = `Target: ${formatFormalDate7419(new Date(targetMs))}`;
+      }
+
+      function updateCountdownTick() {
+        const now7419 = getNow7419();
+        const now7419Ms = now7419.getTime();
+        currentClockDisplayEl.textContent = formatReferenceClock7419(now7419);
+
+        const diffMs = targetMs - now7419Ms;
+
+        if (diffMs <= 0) {
+          cdDaysEl.textContent = '00';
+          cdHoursEl.textContent = '00';
+          cdMinutesEl.textContent = '00';
+          cdSecondsEl.textContent = '00';
+          statusIndicatorEl.textContent = 'DEPARTURE WINDOW REACHED';
+          return;
+        }
+
+        const totalSeconds = Math.floor(diffMs / 1000);
+        const days = Math.floor(totalSeconds / 86400);
+        const hours = Math.floor((totalSeconds % 86400) / 3600);
+        const minutes = Math.floor((totalSeconds % 3600) / 60);
+        const seconds = totalSeconds % 60;
+
+        cdDaysEl.textContent = String(days).padStart(2, '0');
+        cdHoursEl.textContent = String(hours).padStart(2, '0');
+        cdMinutesEl.textContent = String(minutes).padStart(2, '0');
+        cdSecondsEl.textContent = String(seconds).padStart(2, '0');
+        statusIndicatorEl.textContent = 'ACTIVE // 35-DAY WINDOW';
+      }
+
+      function startCountdown() {
+        initializeTargetTimestamp();
+        updateCountdownTick();
+
+        if (countdownIntervalId !== null) {
+          clearInterval(countdownIntervalId);
+        }
+        countdownIntervalId = setInterval(updateCountdownTick, 1000);
+      }
+
+      // =========================================================================
+      // 7. RESET & EVENT LISTENERS
+      // =========================================================================
+      function resetScheduleAndTarget() {
+        safeRemoveItem(STORAGE_KEYS.TARGET_MS);
+        safeRemoveItem(STORAGE_KEYS.TASKS);
+        tasks = createDefaultSchedule();
+        saveTasks();
+        renderTasks();
+        updateProgressBar();
+        startCountdown();
+      }
+
+      taskFormEl.addEventListener('submit', function (event) {
+        event.preventDefault();
+        addTask(taskInputEl.value);
+      });
+
+      taskInputEl.addEventListener('input', function () {
+        if (!validationMsgEl.classList.contains('hidden')) {
+          validationMsgEl.classList.add('hidden');
+        }
+      });
+
+      resetBtnEl.addEventListener('click', resetScheduleAndTarget);
+
+      // =========================================================================
+      // 8. BOOTSTRAP APPLICATION (ISOLATED ERROR BOUNDARIES)
+      // =========================================================================
+      function bootstrap() {
+        try {
+          initializeTasks();
+        } catch (err) {
+          tasks = createDefaultSchedule();
+          renderTasks();
+          updateProgressBar();
+        }
+
+        try {
+          startCountdown();
+        } catch (err) {
+          targetMs = computeTarget7419Ms();
+          updateCountdownTick();
+        }
+
+        if (!isPersistentStorageAvailable && storageStatusEl) {
+          storageStatusEl.textContent = 'STORAGE: SESSION MEMORY FALLBACK ACTIVE';
+        }
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootstrap);
+      } else {
+        bootstrap();
+      }
+    })();
+  </script>
+</body>
+</html>
